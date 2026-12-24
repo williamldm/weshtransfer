@@ -1,5 +1,5 @@
-@import url("fonts.css?v=145");
-@import url("tokens.css?v=145");
+@import url("fonts.css?v=146");
+@import url("tokens.css?v=146");
 
 /* ================================================================= base */
 *, *::before, *::after { box-sizing: border-box; }
@@ -1865,3 +1865,9 @@ body.thc-hot, body.thc-hot .hub-stage, body.thc-hot .app-main { cursor: pointer;
   .rv-filters::-webkit-scrollbar { display: none; }
   .rv-filters .chip { flex: none; }
 }
+/* en-tête de l'accueil : compteur sur deux lignes au plus, lisible sur les
+   décors clairs du mode THC */
+.hub-top .co2 { white-space: nowrap; }
+@media (max-width: 400px) { .hub-top .logo .monogram { display: none; } }
+:root[data-mode="thc"] .hub-top::before { content: ""; position: absolute; inset: 0 0 -24px; z-index: -1; background: linear-gradient(to bottom, rgba(8, 6, 13, .88) 45%, transparent); pointer-events: none; }
+:root[data-mode="thc"] .hub-top .co2 { color: var(--text-dim); }
