@@ -1,18 +1,18 @@
 // Un morceau : ses versions de la plus récente à la plus ancienne, chacune
 // avec sa mini-waveform jouable d'un tap.
 
-import { getProject, signFiles, cachedUrl, cachedDownload, updateProject, deleteProject, deleteFile } from "../api.js?v=144";
-import { mountUploads } from "./uploads.js?v=144";
-import { openUploadSheet } from "./upload-sheet.js?v=144";
-import { Waveform } from "../waveform.js?v=144";
-import { play, toggle, isCurrent, onPlayer, seekRatio, state as playerState, trackFromFile } from "../player.js?v=144";
-import { saveZip, canStreamToDisk, MEMORY_LIMIT } from "../zip.js?v=144";
-import { icon } from "../icons.js?v=144";
-import { isAudio, canPreview } from "../files.js?v=144";
+import { getProject, signFiles, cachedUrl, cachedDownload, updateProject, deleteProject, deleteFile } from "../api.js?v=145";
+import { mountUploads } from "./uploads.js?v=145";
+import { openUploadSheet } from "./upload-sheet.js?v=145";
+import { Waveform } from "../waveform.js?v=145";
+import { play, toggle, isCurrent, onPlayer, seekRatio, state as playerState, trackFromFile } from "../player.js?v=145";
+import { saveZip, canStreamToDisk, MEMORY_LIMIT } from "../zip.js?v=145";
+import { icon } from "../icons.js?v=145";
+import { isAudio, canPreview } from "../files.js?v=145";
 import {
   esc, fileBadge, fileTile, timeAgo, formatBytes, formatDuration, plural, promptSheet,
   confirmSheet, actionSheet, toast, errorText, triggerDownload
-} from "../ui.js?v=144";
+} from "../ui.js?v=145";
 
 export const title = () => "Morceau";
 

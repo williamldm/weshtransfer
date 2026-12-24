@@ -1,7 +1,7 @@
 // Briques d'interface partagées : DOM, messages, formatage, feuilles.
 
-import { icon } from "./icons.js?v=144";
-import { CATEGORY, categoryOf, extOf } from "./files.js?v=144";
+import { icon } from "./icons.js?v=145";
+import { CATEGORY, categoryOf, extOf } from "./files.js?v=145";
 
 // ------------------------------------------------------------------ DOM
 

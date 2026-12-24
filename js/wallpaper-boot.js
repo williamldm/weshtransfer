@@ -1,8 +1,8 @@
 // Chargé en tête de chaque page, avant le premier affichage (blocking=
 // "render") : le bon décor est là dès la première image, sans clignoter,
 // et la transition entre pages le garde immobile.
-import { isThc } from "./mode.js?v=144";
-import { currentWallpaper, applyWallpaper, startRotation } from "./wallpapers.js?v=144";
+import { isThc } from "./mode.js?v=145";
+import { currentWallpaper, applyWallpaper, startRotation } from "./wallpapers.js?v=145";
 
 applyWallpaper(currentWallpaper());
 // puis les décors défilent tout seuls, sur toutes les pages
@@ -11,9 +11,9 @@ const rotation = startRotation(scene);
 // décor interactif (profondeur, traînées) : chargé après le premier
 // affichage, pour ne pas le retarder
 if (scene) {
-  import("./scene-fx.js?v=144").then((m) => {
+  import("./scene-fx.js?v=145").then((m) => {
     m.startSceneFx(scene, rotation);
     // mode THC : le décor se joue (cueillir, rouler, allumer)
-    if (isThc) return import("./thc-play.js?v=144").then((p) => p.startThcPlay(scene, rotation));
+    if (isThc) return import("./thc-play.js?v=145").then((p) => p.startThcPlay(scene, rotation));
   }).catch(() => {});
 }

@@ -3,14 +3,14 @@
 // les autres peuvent écouter avec lui en direct. Chaque son disparaît
 // 5 jours après son ajout.
 
-import { deleteProject, deleteFile } from "../api.js?v=144";
-import { mountUploads } from "./uploads.js?v=144";
-import { openUploadSheet } from "./upload-sheet.js?v=144";
-import { cover } from "./review-home.js?v=144";
-import { onJam, jamInfo, jamTracks, jamTag, reloadJam, followDj, unfollow, expiresAt, JAM_DAYS } from "../jam.js?v=144";
-import { playQueue, onPlayer, isCurrent, state as playerState, toggle, queueInfo } from "../player.js?v=144";
-import { icon } from "../icons.js?v=144";
-import { esc, plural, toast, errorText, formatDuration, actionSheet, confirmSheet, fileBadge } from "../ui.js?v=144";
+import { deleteProject, deleteFile } from "../api.js?v=145";
+import { mountUploads } from "./uploads.js?v=145";
+import { openUploadSheet } from "./upload-sheet.js?v=145";
+import { cover } from "./review-home.js?v=145";
+import { onJam, jamInfo, jamTracks, jamTag, reloadJam, followDj, unfollow, expiresAt, JAM_DAYS } from "../jam.js?v=145";
+import { playQueue, onPlayer, isCurrent, state as playerState, toggle, queueInfo } from "../player.js?v=145";
+import { icon } from "../icons.js?v=145";
+import { esc, plural, toast, errorText, formatDuration, actionSheet, confirmSheet, fileBadge } from "../ui.js?v=145";
 
 function hueOf(text) {
   let h = 0;
