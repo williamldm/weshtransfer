@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Banc : page d'un morceau (Verdict)</title>
-<link rel="stylesheet" href="../css/app.css?v=142">
+<link rel="stylesheet" href="../css/app.css?v=143">
 <!-- Banc local : faux serveur (fetch), aucune donnée réelle. ?role=artist pour la vue artiste. -->
 <script>
 const role = new URLSearchParams(location.search).get("role") === "artist" ? "artist" : "eng";
@@ -20,29 +20,60 @@ const COMMENTS = [
   C("c5", null, "Globalement c'est beaucoup mieux que la v2"),
   C("r1", null, "Ok je regarde ça ce soir", { parent_id: "c2", author_id: "p1", author: { id: "p1", pseudo: "William" } })
 ];
+window.__calls = []; window.__n = 0;
+// 214 s de silence, en WAV 8 kHz 8 bits : de quoi tester lecture et positions
+const wavUrl = (() => {
+  const n = 214 * 8000, b = new Uint8Array(44 + n).fill(128), d = new DataView(b.buffer);
+  const t = (o, x) => { for (let i = 0; i < x.length; i++) b[o + i] = x.charCodeAt(i); };
+  t(0, "RIFF"); d.setUint32(4, 36 + n, true); t(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); t(36, "data"); d.setUint32(40, n, true);
+  return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+})();
 const real = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input.url;
   if (!/supabase\.co/.test(url)) return real(input, init);
   const j = (d) => new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json", "content-range": "0-0/*" } });
-  if (/\/rest\/v1\/files/.test(url)) return j([FILE]);
-  if (/\/rest\/v1\/comments/.test(url)) return j(COMMENTS);
+  const method = (init && init.method) || "GET";
+  const sent = init && init.body && typeof init.body === "string" ? JSON.parse(init.body) : {};
+  window.__calls.push(method + " " + url.replace(/^.*?\/(rest|functions)\/v1\//, "").split("?")[0]);
+  if (method !== "GET") await new Promise((r) => setTimeout(r, 120));   // réseau réel : jamais instantané
+  if (/\/rest\/v1\/files/.test(url)) {
+    const want = (url.match(/id=eq\.(\w+)/) || [])[1];
+    const v = vers.find((x) => x.id === want);
+    return j([Object.assign({}, FILE, v || {}, { project: { id: "a", title: "Nuit blanche", files: vers.slice() } })]);
+  }
+  if (/\/rest\/v1\/comments/.test(url)) {
+    if (method === "POST") {
+      const c = C("n" + (++window.__n), sent.at_ms, sent.body, { tag: sent.tag, parent_id: sent.parent_id, file_id: sent.file_id, created_at: ago(0), author_id: ME, author: { id: ME, pseudo: role === "eng" ? "William" : "Yagiza" } });
+      COMMENTS.push(c);
+      return j([c]);
+    }
+    return j(COMMENTS);
+  }
+  if (/\/rpc\/set_comment_/.test(url)) {
+    const c = COMMENTS.find((x) => x.id === sent.p_comment);
+    if (/resolved/.test(url)) Object.assign(c, sent.p_resolved ? { resolved_at: ago(0), resolved_by: "William", resolved_in: sent.p_file, resolution_note: sent.p_note } : { resolved_at: null });
+    else Object.assign(c, sent.p_ok ? { verified_at: ago(0), verified_by: "Yagiza" } : { resolved_at: null, verified_at: null });
+    return j(null);
+  }
   if (/\/rest\/v1\/space_covers/.test(url)) return j([{ image: null, title: null, art: 4 }]);
   if (/\/rest\/v1\/participants/.test(url)) return j([{ id: ME, space_id: "s1", prefs: {}, pseudo: "x", is_host: role === "eng" }]);
   if (/\/rpc\/is_engineer/.test(url)) return j(role === "eng");
-  if (/\/functions\/v1\/storage/.test(url)) return j({ urls: {}, ttl: 3600 });
+  if (/\/functions\/v1\/storage/.test(url)) return j({ urls: Object.fromEntries((sent.file_ids || []).map((id) => [id, { url: wavUrl, download_url: wavUrl }])), ttl: 3600 });
   if (/\/functions\/v1\//.test(url)) return j({ email: null });
   return j([]);
 };
 </script>
-</head><body>
+</head><body class="app">
 <header class="app-header" id="header"></header>
 <main class="app-main"><div id="view"></div></main>
 <script type="module">
-import { mount } from "../js/views/file.js?v=142";
+import { mount } from "../js/views/file.js?v=143";
 const space = { id: "s1", participantId: ME, name: "Yagiza", code: "YAGIZ7", pseudo: role === "eng" ? "William" : "Yagiza", mode: "revue", isHost: role === "eng", viewer: false };
-const ctx = { space, online: new Set(), bus: { on: () => () => {}, emit() {} }, navigate() {}, setTitle() {}, setBack() {}, setDrop() {} };
+const ctx = { space, online: new Set(), bus: { on: (t, fn) => { window.__db = fn; return () => {}; }, emit() {} }, navigate() {}, setTitle() {}, setBack() {}, setDrop() {} };
 document.getElementById("header").innerHTML = '<span class="brand-dot"></span><div class="title">Nuit blanche</div>';
-mount(document.getElementById("view"), ctx, { id: "f3" }).catch((e) => { document.getElementById("view").textContent = "ERREUR " + e.message; });
+import("../js/player.js?v=143").then((m) => { window.__player = m; });
+mount(document.getElementById("view"), ctx, { id: new URLSearchParams(location.search).get("f") || "f3" }).then((off) => { window.__off = off; }).catch((e) => { document.getElementById("view").textContent = "ERREUR " + e.message; });
 </script>
 </body></html>

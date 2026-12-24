@@ -23,6 +23,10 @@ export class Waveform {
     this.markers = [];     // [{ ratio, count, color, label, active, dim }]
     this.width = 0;
     this.height = 0;
+    this.durationMs = 0;
+    this._dragging = false;
+    this._hoverX = null;   // souris au-dessus : trait fin et temps (option hover)
+    this._layers = null;   // barres dessinées une fois, au repos et lues
 
     this.onSeek = options.onSeek || null;
     this.onMarker = options.onMarker || null;   // tap sur une pastille numérotée
@@ -37,10 +41,18 @@ export class Waveform {
 
   setPeaks(peaks) {
     this.peaks = peaks && peaks.length ? peaks : null;
+    this._layers = null;
     this.draw();
   }
 
   setProgress(ratio) {
+    // pendant un glissement, c'est le doigt qui commande : la lecture en
+    // cours ne doit pas ramener le curseur en arrière à chaque image
+    if (this._dragging) return;
+    this._setProgress(ratio);
+  }
+
+  _setProgress(ratio) {
     const next = clamp01(ratio);
     const movedPx = Math.abs(next - this.progress) * this.width;
 
@@ -58,10 +70,12 @@ export class Waveform {
   // en ms pour convertir en ratio. Avec label : pastille numérotée en haut
   // (retours de mix), sinon simple trait.
   setMarkers(markers, durationMs) {
+    this.durationMs = durationMs || 0;
     this.markers = (markers || [])
       .filter((m) => durationMs > 0 && m.atMs != null)
       .map((m) => ({
         ratio: clamp01(m.atMs / durationMs), count: m.count || 1, id: m.id || null,
+        span: m.spanMs ? m.spanMs / durationMs : 0,
         color: m.color || null, label: m.label != null ? String(m.label) : null, active: !!m.active, dim: !!m.dim
       }))
       .sort((a, b) => a.ratio - b.ratio);
@@ -87,12 +101,13 @@ export class Waveform {
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(rect.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this._dpr = dpr;
+    this._layers = null;
     this.draw();
   }
 
   _bindPointer() {
     const canvas = this.canvas;
-    let dragging = false;
     let before = 0;
 
     const ratioAt = (clientX) => {
@@ -120,30 +135,36 @@ export class Waveform {
       const pin = pinAt(e);
       if (pin) {
         e.preventDefault();
-        this.setProgress(pin.ratio);
+        this._setProgress(pin.ratio);
         this.onSeek(pin.ratio, true);
         if (this.onMarker) this.onMarker(pin);
         return;
       }
-      dragging = true;
+      if (e.button) return;   // clic droit : menu du navigateur, pas un déplacement
+      this._dragging = true;
       before = this.progress;
       canvas.setPointerCapture(e.pointerId);
       const r = ratioAt(e.clientX);
-      this.setProgress(r);
+      this._setProgress(r);
       this.onSeek(r, false);
     };
 
     const move = (e) => {
-      if (!dragging) return;
+      if (this.opts.hover && e.pointerType === "mouse") {
+        this._hoverX = ratioAt(e.clientX) * this.width;
+        if (!this._dragging) this.draw();
+      }
+      if (!this._dragging) return;
       e.preventDefault();
       const r = ratioAt(e.clientX);
-      this.setProgress(r);
+      this._setProgress(r);
       this.onSeek(r, false);
     };
+    const leave = () => { if (this._hoverX != null) { this._hoverX = null; this.draw(); } };
 
     const up = (e) => {
-      if (!dragging) return;
-      dragging = false;
+      if (!this._dragging) return;
+      this._dragging = false;
       // true = geste termine : c'est la que le lecteur applique le seek reel
       this.onSeek(ratioAt(e.clientX), true);
     };
@@ -151,8 +172,8 @@ export class Waveform {
     // pointercancel = le navigateur a repris la main (le doigt fait defiler
     // la page). Ce n'est PAS un tap : surtout ne pas lancer la lecture.
     const cancel = () => {
-      if (!dragging) return;
-      dragging = false;
+      if (!this._dragging) return;
+      this._dragging = false;
       this.progress = before;
       this.draw();
     };
@@ -161,12 +182,14 @@ export class Waveform {
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", cancel);
+    canvas.addEventListener("pointerleave", leave);
 
     this._unbind = () => {
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerup", up);
       canvas.removeEventListener("pointercancel", cancel);
+      canvas.removeEventListener("pointerleave", leave);
     };
   }
 
@@ -176,32 +199,91 @@ export class Waveform {
 
     ctx.clearRect(0, 0, w, h);
 
-    const slot = opts.barWidth + opts.barGap;
-    const bars = Math.max(1, Math.floor(w / slot));
     // bande réservée en haut pour les pastilles numérotées
     const top = this._pinned() ? PIN_BAND : 0;
     const mid = top + (h - top) / 2;
     const playedX = this.progress * w;
 
+    this._drawZones(w, h);
     if (!this.peaks) {
       this._drawFlat(mid, w);
     } else {
-      for (let i = 0; i < bars; i++) {
-        const value = this._sample(i, bars);
-        const x = i * slot;
-        const barH = Math.max(opts.minBarHeight, (value / 255) * (h - top - 8));
-
-        ctx.fillStyle = x + opts.barWidth <= playedX ? opts.playedColor : opts.idleColor;
-        roundBar(ctx, x, mid - barH / 2, opts.barWidth, barH);
+      // Les barres sont dessinées une seule fois (au repos, puis lues) :
+      // pendant la lecture on ne fait que recopier deux images.
+      if (!this._layers || this._layers.top !== top) this._buildLayers(top, mid);
+      const { idle, played } = this._layers;
+      const k = this._dpr || 1;
+      ctx.drawImage(idle, 0, 0, w, h);
+      if (playedX > 0.5) {
+        ctx.clearRect(0, top, playedX, h - top);
+        this._drawZones(playedX, h, w);
+        ctx.drawImage(played, 0, 0, playedX * k, h * k, 0, 0, playedX, h);
       }
     }
 
     this._drawMarkers(w, h);
 
+    if (this._hoverX != null && !this._dragging) this._drawHover(w, h);
+
     if (this.progress > 0) {
       ctx.fillStyle = opts.cursorColor;
       ctx.fillRect(Math.min(playedX, w - 2), 0, 2, h);
     }
+  }
+
+  _buildLayers(top, mid) {
+    const { width: w, height: h, opts } = this;
+    const k = this._dpr || 1;
+    const slot = opts.barWidth + opts.barGap;
+    const bars = Math.max(1, Math.floor(w / slot));
+    const layer = (color) => {
+      const c = document.createElement("canvas");
+      c.width = this.canvas.width;
+      c.height = this.canvas.height;
+      const g = c.getContext("2d");
+      g.setTransform(k, 0, 0, k, 0, 0);
+      g.fillStyle = color;
+      for (let i = 0; i < bars; i++) {
+        const barH = Math.max(opts.minBarHeight, (this._sample(i, bars) / 255) * (h - top - 8));
+        roundBar(g, i * slot, mid - barH / 2, opts.barWidth, barH);
+      }
+      return c;
+    };
+    this._layers = { top, idle: layer(opts.idleColor), played: layer(opts.playedColor) };
+  }
+
+  // Le passage visé par chaque retour, en fond de couleur derrière les barres
+  // (upTo : seulement jusqu'à cette abscisse).
+  _drawZones(upTo, h, w = upTo) {
+    const { ctx } = this;
+    for (const m of this.markers) {
+      if (!m.span || !m.color) continue;
+      const x = m.ratio * w;
+      const end = Math.min(upTo, x + Math.max(10, m.span * w));
+      if (end <= x) continue;
+      ctx.globalAlpha = m.active ? 0.3 : m.dim ? 0.05 : 0.13;
+      ctx.fillStyle = m.color;
+      ctx.fillRect(x, 0, end - x, h);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  _drawHover(w, h) {
+    const { ctx } = this;
+    const x = this._hoverX;
+    ctx.fillStyle = "rgba(255,255,255,.45)";
+    ctx.fillRect(x, 0, 1, h);
+    if (!this.durationMs) return;
+    const label = formatTime((x / w) * this.durationMs / 1000);
+    ctx.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    const tw = ctx.measureText(label).width + 10;
+    const lx = Math.min(Math.max(x + 6, 0), w - tw);
+    ctx.fillStyle = "rgba(14,11,20,.88)";
+    ctx.fillRect(lx, 4, tw, 17);
+    ctx.fillStyle = "#ECEAF0";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, lx + 5, 13);
   }
 
   // Le nombre de pics stockes (800) ne correspond pas au nombre de barres

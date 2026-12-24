@@ -1,18 +1,18 @@
 // Écoute d'une version : grande waveform, transport, commentaires
 // horodatés façon SoundCloud ("à 1:23, la voix sature").
 
-import { getFile, listComments, addComment, deleteComment, signFiles, cachedUrl, cachedDownload, deleteFile, updateFile } from "../api.js?v=142";
-import { createReview } from "./review.js?v=142";
-import { cover, backdrop, albumArt } from "./review-home.js?v=142";
-import { albumOf } from "../cover.js?v=142";
-import { Waveform, formatTime } from "../waveform.js?v=142";
-import { play, toggle, isCurrent, onPlayer, seekRatio, seekSeconds, skip, state as playerState, trackFromFile } from "../player.js?v=142";
-import { icon } from "../icons.js?v=142";
-import { isAudio, canPreview, categoryOf } from "../files.js?v=142";
+import { getFile, listComments, addComment, deleteComment, signFiles, cachedUrl, cachedDownload, deleteFile, updateFile } from "../api.js?v=143";
+import { createReview } from "./review.js?v=143";
+import { cover, backdrop, albumArt } from "./review-home.js?v=143";
+import { albumOf } from "../cover.js?v=143";
+import { Waveform, formatTime } from "../waveform.js?v=143";
+import { play, toggle, isCurrent, onPlayer, seekRatio, seekSeconds, skip, state as playerState, trackFromFile } from "../player.js?v=143";
+import { icon } from "../icons.js?v=143";
+import { isAudio, canPreview, categoryOf } from "../files.js?v=143";
 import {
   esc, h, fileBadge, fileTile, timeAgo, formatBytes, avatar, toast, errorText, triggerDownload, plural,
   confirmSheet, actionSheet, openSheet
-} from "../ui.js?v=142";
+} from "../ui.js?v=143";
 
 export const title = () => "Écoute";
 
@@ -115,6 +115,22 @@ export function renderFileShell(file, space) {
   );
 }
 
+// Versions d'un morceau : la dernière est nommée, les validées cochées.
+function versionTabs(file, versions) {
+  if (versions.length < 2) return "";
+  const last = versions[versions.length - 1].id;
+  return '<nav class="version-switch rv-versions" aria-label="Versions" title="Pendant la lecture, changer de version garde la position">' +
+    versions.map((v) =>
+      '<a class="chip' + (v.id === file.id ? " is-on" : "") + '" data-version="' + v.id + '" href="#/f/' + v.id + '"' +
+        (v.id === file.id ? ' aria-current="page"' : "") + ">" +
+        (v.approved_at ? icon("check", 13) + " " : "") + "v" + v.version_no +
+        (v.id === last ? " <small>dernière</small>" : "") + "</a>").join("") + "</nav>";
+}
+
+const readyVersions = (file) => ((file.project && file.project.files) || [])
+  .filter((v) => v.status === "ready")
+  .sort((a, b) => a.version_no - b.version_no);
+
 // Verdict : présenté comme une plateforme de streaming. En-tête "en
 // lecture" sur la pochette floutée, la forme d'onde avec les retours posés
 // dessus (pastilles des auteurs, comme SoundCloud),
@@ -135,11 +151,7 @@ function renderReviewShell(file, versions, audio, media, cat, mine, space) {
         (mine || space.isHost ? '<button class="btn btn-ghost btn-icon" data-more aria-label="Plus">' + icon("more") + "</button>" : "") +
       "</div>" +
     "</header>" +
-    (versions.length > 1
-      ? '<nav class="version-switch" aria-label="Versions" title="Pendant la lecture, changer de version garde la position (comparaison A/B)">' + versions.map((v) =>
-          '<a class="chip' + (v.id === file.id ? " is-on" : "") + '" data-version="' + v.id + '" href="#/f/' + v.id + '">' +
-          (v.approved_at ? icon("check", 13) + " " : "") + "v" + v.version_no + "</a>").join("") + "</nav>"
-      : "") +
+    '<div data-versions>' + versionTabs(file, versions) + "</div>" +
     (!audio
       ? (media
           ? '<div class="player-card media-card">' +
@@ -151,11 +163,16 @@ function renderReviewShell(file, versions, audio, media, cat, mine, space) {
           '<div class="rv-rail" data-rail></div>' +
           '<div class="transport">' +
             '<span class="mono t-time" data-time>0:00</span>' +
+            '<button class="btn btn-ghost btn-icon" data-prev-note aria-label="Retour précédent" title="Retour précédent (Maj + ←)">' + icon("prev", 20) + "</button>" +
             '<button class="btn btn-ghost btn-icon" data-back aria-label="Reculer de 10 secondes">' + icon("back10", 22) + "</button>" +
-            '<button class="big-play" data-toggle aria-label="Lecture">' + icon("play", 30) + "</button>" +
+            '<button class="big-play" data-toggle aria-label="Lecture" title="Lecture (espace)">' + icon("play", 30) + "</button>" +
             '<button class="btn btn-ghost btn-icon" data-fwd aria-label="Avancer de 10 secondes">' + icon("fwd10", 22) + "</button>" +
+            '<button class="btn btn-ghost btn-icon" data-next-note aria-label="Retour suivant" title="Retour suivant (Maj + →)">' + icon("next", 20) + "</button>" +
             '<span class="mono t-dur" data-dur>' + formatTime(Number(file.duration_sec) || 0) + "</span>" +
           "</div>" +
+          // écoute d'une autre version sans quitter la page (avant / après)
+          '<p class="rv-heard" data-heard hidden></p>' +
+          '<button type="button" class="btn btn-block rv-note-here" data-note-here title="Noter ici (N)">' + icon("comment", 18) + "<span>Noter à <b data-note-at>0:00</b></span></button>" +
         "</section>") +
     '<div data-review-root></div>'
   );
@@ -170,6 +187,15 @@ export async function mount(root, ctx, params) {
   const review = ctx.space.mode === "revue";
   let rv = null;        // retours de mix (review.js)
   let markers = [];
+  let markersDur = 0;   // durée avec laquelle les marqueurs sont placés
+  let heardId = null;   // autre version écoutée d'ici (avant / après)
+  let shown = {};       // derniers textes du transport : on n'écrit que ce qui change
+
+  // Navigation rapide d'un morceau à l'autre : une réponse qui arrive après
+  // coup ne doit pas s'afficher par-dessus la page suivante.
+  const hash0 = location.hash;
+  let dead = false;
+  const here = () => !dead && location.hash === hash0;
 
   root.innerHTML = '<div class="skeleton tall"></div>';
 
@@ -179,13 +205,18 @@ export async function mount(root, ctx, params) {
   const track = () => withArt(trackFromFile(file, file.project ? file.project.title : ""));
   const durationSec = () => (isCurrent(file.id) && playerState().duration) || Number(file.duration_sec) || 0;
 
+  // ce qui sort des enceintes concerne cette page : la version affichée, ou
+  // celle qu'on compare depuis la liste des retours
+  const onAir = () => isCurrent(file.id) || (!!heardId && isCurrent(heardId));
+
   function currentMs() {
-    return isCurrent(file.id) ? Math.round(playerState().time * 1000) : 0;
+    return onAir() ? Math.round(playerState().time * 1000) : 0;
   }
 
   function drawShell() {
     const audio = isAudio(file.original_name, file.mime_type) && canPreview(file.original_name, file.mime_type);
     root.innerHTML = renderFileShell(file, ctx.space);
+    shown = {};
     const coverSlot = root.querySelector("[data-rv-cover]");
     if (coverSlot) {
       albumOf(ctx.space.id).then((a) => {
@@ -214,9 +245,10 @@ export async function mount(root, ctx, params) {
         idleColor: cs.getPropertyValue("--wave-idle").trim(),
         playedColor: cs.getPropertyValue("--wave-played").trim() || "#a78bfa",
         markerColor: cs.getPropertyValue("--accent-hi").trim() || "#c4b5fd",
+        hover: true,
         onMarker: (m) => { if (rv) rv.focusMarker(m); },
         onSeek: (ratio, done) => {
-          if (!isCurrent(file.id)) {
+          if (!onAir()) {
             if (done) play(track(), { at: ratio * durationSec() });
           } else if (done) {
             seekRatio(ratio);
@@ -225,7 +257,7 @@ export async function mount(root, ctx, params) {
         }
       });
       wave.setPeaks(file.peaks);
-      if (isCurrent(file.id)) wave.setProgress(playerState().ratio);
+      if (onAir()) wave.setProgress(playerState().ratio);
     }
 
     if (review) {
@@ -233,6 +265,8 @@ export async function mount(root, ctx, params) {
         el: root.querySelector("[data-review-root]"),
         ctx,
         currentMs,
+        onAir,
+        heard: () => (onAir() ? playerState().track.fileId : null),
         playAt,
         rail: root.querySelector("[data-rail]"),
         durationMs: () => durationSec() * 1000,
@@ -246,14 +280,33 @@ export async function mount(root, ctx, params) {
   }
 
   function applyMarkers() {
-    if (wave) wave.setMarkers(markers, durationSec() * 1000);
+    markersDur = durationSec();
+    if (wave) wave.setMarkers(markers, markersDur * 1000);
     if (rv && rv.drawRail) rv.drawRail();
   }
 
-  // Lire CETTE version à un instant donné (vérifier une correction)
-  function playAt(sec) {
-    if (isCurrent(file.id)) { seekSeconds(sec); if (!playerState().playing) toggle(); }
-    else play(track(), { at: sec });
+  // Lire CETTE version à un instant donné (vérifier une correction), ou une
+  // autre version du morceau sans quitter la page (entendre l'avant).
+  function playAt(sec, versionId) {
+    const v = versionId && versionId !== file.id ? readyVersions(file).find((x) => x.id === versionId) : null;
+    const target = v ? v.id : file.id;
+    heardId = v ? v.id : null;
+    if (isCurrent(target)) { seekSeconds(sec); if (!playerState().playing) toggle(); }
+    else play(v ? versionTrack(v) : track(), { at: sec });
+    drawHeard();
+  }
+
+  const versionTrack = (v) =>
+    withArt(trackFromFile(Object.assign({}, v, { uploader: file.uploader }), file.project ? file.project.title : ""));
+
+  function drawHeard() {
+    const box = root.querySelector("[data-heard]");
+    if (!box) return;
+    const v = heardId && isCurrent(heardId) ? readyVersions(file).find((x) => x.id === heardId) : null;
+    box.hidden = !v;
+    box.innerHTML = v
+      ? "<span>Tu entends la <b>v" + v.version_no + '</b></span><button type="button" class="link-btn" data-unheard>Revenir à la v' + file.version_no + "</button>"
+      : "";
   }
 
   function drawComments() {
@@ -266,9 +319,15 @@ export async function mount(root, ctx, params) {
   }
 
   function syncTimeChip(ms) {
-    const at = root.querySelector("[data-note-at]");
-    if (at) at.textContent = formatTime((ms != null ? ms : currentMs()) / 1000);
-    if (rv) rv.syncTime(ms);
+    if (rv) {
+      const label = formatTime((ms != null ? ms : currentMs()) / 1000);
+      if (shown.note !== label) {
+        shown.note = label;
+        const at = root.querySelector("[data-note-at]");
+        if (at) at.textContent = label;
+      }
+      rv.syncTime(ms);
+    }
     const chip = root.querySelector("[data-timechip]");
     if (!chip) return;
     chip.querySelector("span").textContent = "à " + formatTime((ms != null ? ms : currentMs()) / 1000);
@@ -276,24 +335,52 @@ export async function mount(root, ctx, params) {
   }
 
   function syncTransport(s) {
-    const cur = isCurrent(file.id);
-    const btn = root.querySelector("[data-toggle]");
-    if (btn) btn.innerHTML = icon(cur && s.playing ? "pause" : "play", 30);
-    const t = root.querySelector("[data-time]");
-    if (t) t.textContent = formatTime(cur ? s.time : 0);
-    if (cur && s.duration) {
-      const d = root.querySelector("[data-dur]");
-      if (d) d.textContent = formatTime(s.duration);
+    // Appelé à chaque image pendant la lecture : on ne touche à la page que
+    // si quelque chose change. Recréer l'icône du bouton 60 fois par seconde
+    // faisait perdre des appuis sur Pause.
+    const cur = onAir();
+    const icn = cur && s.playing ? "pause" : "play";
+    if (shown.icon !== icn) {
+      shown.icon = icn;
+      const btn = root.querySelector("[data-toggle]");
+      if (btn) {
+        btn.innerHTML = icon(icn, 30);
+        btn.setAttribute("aria-label", icn === "pause" ? "Pause" : "Lecture");
+        btn.classList.toggle("is-playing", icn === "pause");
+      }
+    }
+    const time = formatTime(cur ? s.time : 0);
+    if (shown.time !== time) {
+      shown.time = time;
+      const t = root.querySelector("[data-time]");
+      if (t) t.textContent = time;
+    }
+    if (isCurrent(file.id) && s.duration) {
+      const dur = formatTime(s.duration);
+      if (shown.dur !== dur) {
+        shown.dur = dur;
+        const d = root.querySelector("[data-dur]");
+        if (d) d.textContent = dur;
+      }
     }
   }
 
   function bind() {
     const toggleBtn = root.querySelector("[data-toggle]");
     if (toggleBtn) {
-      toggleBtn.onclick = () => (isCurrent(file.id) ? toggle() : play(track()));
-      root.querySelector("[data-back]").onclick = () => isCurrent(file.id) && skip(-10);
-      root.querySelector("[data-fwd]").onclick = () => isCurrent(file.id) && skip(10);
+      toggleBtn.onclick = playPause;
+      root.querySelector("[data-back]").onclick = () => onAir() && skip(-10);
+      root.querySelector("[data-fwd]").onclick = () => onAir() && skip(10);
     }
+    const prevNote = root.querySelector("[data-prev-note]");
+    if (prevNote) {
+      prevNote.onclick = () => rv && rv.step(-1);
+      root.querySelector("[data-next-note]").onclick = () => rv && rv.step(1);
+    }
+    const heard = root.querySelector("[data-heard]");
+    if (heard) heard.onclick = (e) => {
+      if (e.target.closest("[data-unheard]")) playAt(playerState().time);
+    };
 
     root.querySelector("[data-dl]").onclick = async () => {
       try {
@@ -360,18 +447,16 @@ export async function mount(root, ctx, params) {
     // Comparaison A/B : changer de version pendant la lecture reprend au
     // même endroit. Les URLs des versions sont signées d'avance, donc le
     // son repart dans le geste (iOS).
-    const switcher = root.querySelector(".version-switch");
+    const switcher = root.querySelector("[data-versions]") || root.querySelector(".version-switch");
     if (switcher) {
       switcher.addEventListener("click", (e) => {
         const a = e.target.closest("[data-version]");
-        if (!a || a.dataset.version === file.id || !isCurrent(file.id)) return;
+        if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.dataset.version === file.id || !onAir()) return;
         const v = (file.project.files || []).find((x) => x.id === a.dataset.version);
         if (!v || !isAudio(v.original_name, v.mime_type)) return;
         e.preventDefault();
-        const at = playerState().time;
-        const wasPlaying = playerState().playing;
-        play(withArt(trackFromFile(Object.assign({}, v, { uploader: file.uploader }), file.project.title)), { at });
-        if (!wasPlaying) setTimeout(toggle, 0);
+        // à l'arrêt, on reste à l'arrêt : la version est chargée au même endroit
+        play(versionTrack(v), { at: playerState().time, paused: !playerState().playing });
         ctx.navigate("#/f/" + v.id);
       });
     }
@@ -392,10 +477,44 @@ export async function mount(root, ctx, params) {
     });
   }
 
+  function playPause() {
+    if (onAir()) toggle(); else play(track());
+  }
+
+  // Raccourcis de la page d'un Verdict. L'espace est géré par le lecteur.
+  function onKey(e) {
+    if (!rv || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
+    if (document.querySelector("[role=dialog]")) return;
+    if (e.key === "n" || e.key === "N") { e.preventDefault(); rv.focusComposer(); return; }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const dir = e.key === "ArrowLeft" ? -1 : 1;
+    if (e.shiftKey) { e.preventDefault(); rv.step(dir); }
+    else if (onAir()) { e.preventDefault(); skip(dir * 5); }
+  }
+
   async function reloadComments() {
     if (rv) return rv.reload();
     comments = await listComments(id);
+    if (!here()) return;
     drawComments();
+  }
+
+  // Le morceau a changé ailleurs (validé, rouvert, nouvelle version, note) :
+  // on met à jour ce qui change, sans redessiner la page. Un retour en cours
+  // de frappe, une réponse ouverte et la lecture restent en place.
+  async function refresh() {
+    if (!rv) return load();
+    const f = await getFile(id);
+    if (!here()) return;
+    if (!f) return load();
+    const isNew = readyVersions(f).filter((v) => !readyVersions(file).some((x) => x.id === v.id)).map((v) => v.id);
+    if (wave && f.peaks && !file.peaks) wave.setPeaks(f.peaks);
+    Object.assign(file, f);
+    if (isNew.length) signFiles(isNew).catch(() => {});
+    root.querySelector("[data-versions]").innerHTML = versionTabs(file, readyVersions(file));
+    rv.update(file);
   }
 
   function editMeta() {
@@ -419,8 +538,11 @@ export async function mount(root, ctx, params) {
 
   async function load() {
     try {
-      [file, comments] = await Promise.all([getFile(id), review ? [] : listComments(id)]);
+      const got = await Promise.all([getFile(id), review ? [] : listComments(id)]);
+      if (!here()) return;
+      [file, comments] = got;
     } catch (err) {
+      if (!here()) return;
       root.innerHTML = '<p class="empty">' + esc(errorText(err)) + "</p>";
       return;
     }
@@ -433,9 +555,11 @@ export async function mount(root, ctx, params) {
     // sans attendre le réseau
     signFiles([file.id].concat(((file.project && file.project.files) || []).map((v) => v.id))).catch(() => {});
     if (wave) { wave.destroy(); wave = null; }
+    if (rv) { rv.destroy(); rv = null; }
     drawShell();
     drawComments();
     if (rv) await rv.reload().catch((err) => toast(errorText(err), "err"));
+    if (!here()) return;
     ctx.setTitle(file.project ? file.project.title : "Écoute");
     // retours : retour à la liste des morceaux (on n'est pas passé par les versions)
     if (review) ctx.setBack("#/projects");
@@ -444,17 +568,26 @@ export async function mount(root, ctx, params) {
 
   const offPlayer = onPlayer((type, s) => {
     if (!file) return;
-    if (wave) wave.setProgress(isCurrent(file.id) ? s.ratio : 0);
+    const air = onAir();
+    if (type === "track" && heardId && !isCurrent(heardId)) heardId = null;
+    if (type === "track") drawHeard();
+    if (wave) wave.setProgress(air ? s.ratio : 0);
     syncTransport(s);
-    if (type === "time" && useTime) syncTimeChip();
-    if (type === "time" && rv && isCurrent(file.id)) rv.onPlayback(currentMs());
-    // durée connue seulement à la lecture : on replace les marqueurs
-    if (type === "time" && wave && isCurrent(file.id) && s.duration && wave.markers.length === 0 && markers.length) {
+    if (type !== "time" && rv) rv.syncHeard();
+    if (type !== "time") { if (rv) syncTimeChip(); return; }
+    if (rv || useTime) syncTimeChip();
+    if (rv && air) rv.onPlayback(currentMs());
+    // durée connue (ou corrigée) à la lecture : on replace les marqueurs
+    if (wave && isCurrent(file.id) && s.duration && markers.length && Math.abs(s.duration - markersDur) > 0.3) {
       applyMarkers();
     }
   });
 
+  // un minuteur par sujet : un retour qui arrive juste après une validation
+  // n'annule plus la mise à jour de la validation
   let timer = 0;
+  let fileTimer = 0;
+  document.addEventListener("keydown", onKey);
   const offDb = ctx.bus.on("db", (e) => {
     if (e.table === "comments") {
       clearTimeout(timer);
@@ -462,16 +595,22 @@ export async function mount(root, ctx, params) {
         try { await reloadComments(); } catch (err) { /* réseau */ }
       }, 200);
     }
-    if (e.table === "files" && ((e.row && e.row.id === id) || (e.old && e.old.id === id))) {
-      clearTimeout(timer);
-      timer = setTimeout(load, 200);
+    const about = (r) => !!r && (r.id === id || (review && !!file && ((!!r.project_id && r.project_id === file.project_id) ||
+      ((file.project && file.project.files) || []).some((v) => v.id === r.id))));
+    if (e.table === "files" && (about(e.row) || about(e.old))) {
+      clearTimeout(fileTimer);
+      fileTimer = setTimeout(() => refresh().catch(() => { /* réseau */ }), 200);
     }
   });
 
   await load();
 
   return () => {
+    dead = true;
     clearTimeout(timer);
+    clearTimeout(fileTimer);
+    document.removeEventListener("keydown", onKey);
+    if (rv) rv.destroy();
     if (wave) wave.destroy();
     offPlayer();
     offDb();

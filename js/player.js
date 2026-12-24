@@ -2,9 +2,9 @@
 // navigation entre les vues. Les vues l'écoutent pour animer leurs
 // waveforms, la barre du bas l'affiche en permanence.
 
-import { cachedUrl, signFiles } from "./api.js?v=142";
-import { icon } from "./icons.js?v=142";
-import { formatDuration, toast } from "./ui.js?v=142";
+import { cachedUrl, signFiles } from "./api.js?v=143";
+import { icon } from "./icons.js?v=143";
+import { formatDuration, toast } from "./ui.js?v=143";
 
 const audio = new Audio();
 audio.preload = "metadata";
@@ -16,6 +16,7 @@ let qIndex = -1;
 let queueTag = null;   // d'où vient la file (ex. "jam:<espace>")
 const listeners = new Set();
 let raf = 0;
+let pendingSeek = null;   // position demandée avant que le son soit prêt
 
 export function onPlayer(fn) {
   listeners.add(fn);
@@ -29,12 +30,13 @@ function emit(type) {
 
 export function state() {
   const d = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (track && track.duration) || 0;
+  const t = pendingSeek != null ? pendingSeek : audio.currentTime || 0;
   return {
     track,
     playing: !audio.paused && !audio.ended,
-    time: audio.currentTime || 0,
+    time: t,
     duration: d,
-    ratio: d ? Math.min(1, (audio.currentTime || 0) / d) : 0
+    ratio: d ? Math.min(1, t / d) : 0
   };
 }
 
@@ -101,11 +103,14 @@ export function play(next, options) {
       }).catch((err) => toast("Lecture impossible : " + err.message, "err"));
     }
     track = next;
+    pendingSeek = null;   // une position en attente visait le morceau d'avant
     audio.src = url;
     emit("track");
     updateMediaSession();
   }
   if (opts.at != null) seekSeconds(opts.at);
+  // changer de version à l'arrêt : on charge et on se place, sans jouer
+  if (opts.paused) { audio.pause(); emit("state"); return Promise.resolve(); }
   const p = audio.play();
   if (p && p.catch) {
     p.catch((err) => {
@@ -126,15 +131,19 @@ export function pause() {
 }
 
 export function seekSeconds(sec) {
-  const apply = () => {
+  // Avant les métadonnées, Safari ignore le seek : on attend. Une seule
+  // position en attente, la dernière demandée, et pour ce morceau seulement.
+  if (audio.readyState >= 1) {
+    pendingSeek = null;
     const d = state().duration;
     audio.currentTime = Math.max(0, d ? Math.min(sec, d - 0.05) : sec);
+  } else {
+    pendingSeek = Math.max(0, sec);
     emit("time");
-    emit("seek");
-  };
-  // Avant les métadonnées, Safari ignore le seek : on attend.
-  if (audio.readyState >= 1) apply();
-  else audio.addEventListener("loadedmetadata", apply, { once: true });
+    return;
+  }
+  emit("time");
+  emit("seek");
 }
 
 export function seekRatio(ratio) {
@@ -143,7 +152,7 @@ export function seekRatio(ratio) {
 }
 
 export function skip(delta) {
-  seekSeconds((audio.currentTime || 0) + delta);
+  seekSeconds(state().time + delta);
 }
 
 export function close() {
@@ -151,6 +160,7 @@ export function close() {
   audio.removeAttribute("src");
   audio.load();
   track = null;
+  pendingSeek = null;
   queue = [];
   qIndex = -1;
   queueTag = null;
@@ -173,7 +183,11 @@ audio.addEventListener("ended", () => {
   if (queue.length && qIndex < queue.length - 1) next();
   else emit("state");
 });
-audio.addEventListener("loadedmetadata", () => { emit("time"); updatePosition(); });
+audio.addEventListener("loadedmetadata", () => {
+  if (pendingSeek != null) seekSeconds(pendingSeek);
+  else emit("time");
+  updatePosition();
+});
 audio.addEventListener("seeked", updatePosition);
 audio.addEventListener("error", () => {
   if (!track) return;
