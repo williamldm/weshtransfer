@@ -12,9 +12,9 @@
 // viennent de js/thc-spots.js (écrit par tools/scenes.py), en coordonnées
 // du décor ; on convertit la position de la souris dans ce repère.
 
-import { SPOTS } from "./thc-spots.js?v=143";
-import { WALLPAPERS } from "./wallpapers.js?v=143";
-import { NOT_SCENE, emitKindAt } from "./scene-fx.js?v=143";
+import { SPOTS } from "./thc-spots.js?v=144";
+import { WALLPAPERS } from "./wallpapers.js?v=144";
+import { NOT_SCENE, emitKindAt } from "./scene-fx.js?v=144";
 
 const HOLD_MS = 420;      // maintien du clic pour allumer
 const BURN_S = 42;        // un joint dure 42 s, moins à chaque taffe

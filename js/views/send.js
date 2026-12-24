@@ -8,19 +8,19 @@ import {
   getProject, getFilesByIds, createTransfer, transferWaitSeconds,
   getTransfer, transferUrl, createProject, signFiles, cachedUrl,
   emailTransfer, emailEnabled, listContacts, suggestContacts, senderEmail, rememberContactsLocal, knownVerified
-} from "../api.js?v=143";
-import { accountEmail } from "../session.js?v=143";
-import { ensureVerified } from "../verify.js?v=143";
-import { openUploadSheet } from "./upload-sheet.js?v=143";
-import { mountUploads } from "./uploads.js?v=143";
-import { onUploads, enqueue, checkFile, getJobs } from "../upload.js?v=143";
-import { categoryOf, canPreview, FILE_MAX } from "../files.js?v=143";
-import { takePending } from "../pending.js?v=143";
-import { icon } from "../icons.js?v=143";
+} from "../api.js?v=144";
+import { accountEmail } from "../session.js?v=144";
+import { ensureVerified } from "../verify.js?v=144";
+import { openUploadSheet } from "./upload-sheet.js?v=144";
+import { mountUploads } from "./uploads.js?v=144";
+import { onUploads, enqueue, checkFile, getJobs } from "../upload.js?v=144";
+import { categoryOf, canPreview, FILE_MAX } from "../files.js?v=144";
+import { takePending } from "../pending.js?v=144";
+import { icon } from "../icons.js?v=144";
 import {
   esc, formatBytes, formatDuration, plural, toast, errorText, copyText, shareLink,
   canShare, formatDate, daysLeft, fileBadge, fileTile
-} from "../ui.js?v=143";
+} from "../ui.js?v=144";
 
 // Dans un espace "envoi", ce composeur EST l'accueil.
 export const title = (ctx) => (ctx && ctx.space.mode === "envoi" ? ctx.space.name : "Envoyer");
@@ -337,7 +337,7 @@ export async function mount(root, ctx, params) {
   if (folderInput) {
     folderInput.addEventListener("change", async (e) => {
       const list = Array.from(e.target.files);
-      const m = await import("../folders.js?v=143");
+      const m = await import("../folders.js?v=144");
       toast("Préparation du dossier (zip)...", "ok");
       try { addDirect(await m.fromFolderInput(list)); } catch (err) { toast(m.folderError(err), "err"); }
       e.target.value = "";

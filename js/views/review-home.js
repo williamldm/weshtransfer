@@ -6,17 +6,17 @@
 import {
   listProjects, listReviewComments, deleteProjectFully, listParticipants, updateProject,
   reviewNotifyStatus, reviewSubscribe, reviewUnsubscribe, signFiles, cachedDownload, myPrefs, savePref
-} from "../api.js?v=143";
-import { saveZip, canStreamToDisk, MEMORY_LIMIT } from "../zip.js?v=143";
-import { mountUploads } from "./uploads.js?v=143";
-import { openUploadSheet } from "./upload-sheet.js?v=143";
-import { stateOf, isEngineerOf } from "./review.js?v=143";
-import { ensureVerified } from "../verify.js?v=143";
-import { accountEmail } from "../session.js?v=143";
-import { albumOf, onCover, setCover, clearCover, setAlbumTitle } from "../cover.js?v=143";
-import { playQueue, onPlayer, isCurrent, state as playerState, toggle, trackFromFile } from "../player.js?v=143";
-import { icon } from "../icons.js?v=143";
-import { esc, h, plural, toast, errorText, formatDuration, actionSheet, confirmSheet, promptSheet, openSheet, triggerDownload } from "../ui.js?v=143";
+} from "../api.js?v=144";
+import { saveZip, canStreamToDisk, MEMORY_LIMIT } from "../zip.js?v=144";
+import { mountUploads } from "./uploads.js?v=144";
+import { openUploadSheet } from "./upload-sheet.js?v=144";
+import { stateOf, isEngineerOf } from "./review.js?v=144";
+import { ensureVerified } from "../verify.js?v=144";
+import { accountEmail } from "../session.js?v=144";
+import { albumOf, onCover, setCover, clearCover, setAlbumTitle } from "../cover.js?v=144";
+import { playQueue, onPlayer, isCurrent, state as playerState, toggle, trackFromFile } from "../player.js?v=144";
+import { icon } from "../icons.js?v=144";
+import { esc, h, plural, toast, errorText, formatDuration, actionSheet, confirmSheet, promptSheet, openSheet, triggerDownload } from "../ui.js?v=144";
 
 // Pochette générée : un aplat dont la teinte dépend du nom, les initiales
 // en grand. Pas de dégradé (identité sobre).
@@ -578,7 +578,7 @@ export async function mountReviewHome(root, ctx) {
 
   engActions.addEventListener("click", async (e) => {
     if (e.target.closest("[data-share-verdict]")) {
-      const { openShareSheet } = await import("./people.js?v=143");
+      const { openShareSheet } = await import("./people.js?v=144");
       openShareSheet(ctx);
       return;
     }

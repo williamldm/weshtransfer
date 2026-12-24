@@ -2,9 +2,9 @@
 // navigation entre les vues. Les vues l'écoutent pour animer leurs
 // waveforms, la barre du bas l'affiche en permanence.
 
-import { cachedUrl, signFiles } from "./api.js?v=143";
-import { icon } from "./icons.js?v=143";
-import { formatDuration, toast } from "./ui.js?v=143";
+import { cachedUrl, signFiles } from "./api.js?v=144";
+import { icon } from "./icons.js?v=144";
+import { formatDuration, toast } from "./ui.js?v=144";
 
 const audio = new Audio();
 audio.preload = "metadata";

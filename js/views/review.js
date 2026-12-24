@@ -15,11 +15,11 @@
 import {
   listCommentsOf, addComment, deleteComment, setCommentResolved, setCommentVerified,
   setFileApproved, getFileApproval, updateFile, reviewFlush
-} from "../api.js?v=143";
-import { formatTime } from "../waveform.js?v=143";
-import { icon } from "../icons.js?v=143";
-import { esc, h, timeAgo, toast, errorText, plural, confirmSheet, openSheet, copyText, triggerDownload, formatBytes } from "../ui.js?v=143";
-import { enqueue, onUploads, checkFile } from "../upload.js?v=143";
+} from "../api.js?v=144";
+import { formatTime } from "../waveform.js?v=144";
+import { icon } from "../icons.js?v=144";
+import { esc, h, timeAgo, toast, errorText, plural, confirmSheet, openSheet, copyText, triggerDownload, formatBytes } from "../ui.js?v=144";
+import { enqueue, onUploads, checkFile } from "../upload.js?v=144";
 
 export const TAGS = [
   ["voix", "Voix"], ["instru", "Instru"], ["basse", "Basse"], ["batterie", "Batterie"],
@@ -558,7 +558,7 @@ export function createReview(o) {
         (fixedHere.length
           ? '<button type="button" class="btn btn-primary btn-block" data-goto-verify>' + icon("check", 18) +
               "<span>" + plural(fixedHere.length, "correction à vérifier", "corrections à vérifier") + "</span></button>" +
-            '<p class="hint">Compare « Avant » et « Après » sur chaque retour, puis dis si c\'est bon.</p>'
+            '<p class="hint">Compare Avant et Après sur chaque retour, puis dis si c\'est bon.</p>'
           : "") +
       "</div>")) return;
     const go = box.querySelector("[data-goto-verify]");

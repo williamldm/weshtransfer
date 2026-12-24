@@ -4,29 +4,29 @@
 // tools/scenes.py, sauf la centrale (img/scene.svg), l'originale. Le ?v=
 // suit la version du site : un décor retouché s'affiche tout de suite.
 
-import { isThc } from "./mode.js?v=143";
+import { isThc } from "./mode.js?v=144";
 
 const POLLUTION = [
-  { file: "img/scenes/plateforme.svg?v=143", title: "Plateforme pétrolière, torchère allumée", joke: "Chaque envoi rallume la torchère." },
-  { file: "img/scenes/serveurs.svg?v=143", title: "Ferme de serveurs dans le désert", joke: "Refroidie à l'eau potable, évidemment." },
-  { file: "img/scene.svg?v=143", title: "Centrale thermique, la nuit", joke: "Ce fond d'écran consomme plus que ton frigo." },
-  { file: "img/scenes/aeroport.svg?v=143", title: "Aéroport, jets privés", joke: "Un jet par fichier. Deux pour les WAV." },
-  { file: "img/scenes/ski.svg?v=143", title: "Station de ski, en août", joke: "Neige artificielle, 24 degrés dehors." },
-  { file: "img/scenes/autoroute.svg?v=143", title: "Périphérique, 23 h", joke: "Tous en SUV, clim à fond, seul à bord." },
-  { file: "img/scenes/croisiere.svg?v=143", title: "Paquebot de croisière, 6 000 cabines", joke: "Buffet à volonté. Fioul lourd aussi." },
-  { file: "img/scenes/fusee.svg?v=143", title: "Tourisme spatial, vol de 11 minutes", joke: "Une vie d'émissions pour un selfie en apesanteur." },
-  { file: "img/scenes/golf.svg?v=143", title: "Golf dans le désert", joke: "18 trous, 4 millions de litres d'eau par jour." }
+  { file: "img/scenes/plateforme.svg?v=144", title: "Plateforme pétrolière, torchère allumée", joke: "Chaque envoi rallume la torchère." },
+  { file: "img/scenes/serveurs.svg?v=144", title: "Ferme de serveurs dans le désert", joke: "Refroidie à l'eau potable, évidemment." },
+  { file: "img/scene.svg?v=144", title: "Centrale thermique, la nuit", joke: "Ce fond d'écran consomme plus que ton frigo." },
+  { file: "img/scenes/aeroport.svg?v=144", title: "Aéroport, jets privés", joke: "Un jet par fichier. Deux pour les WAV." },
+  { file: "img/scenes/ski.svg?v=144", title: "Station de ski, en août", joke: "Neige artificielle, 24 degrés dehors." },
+  { file: "img/scenes/autoroute.svg?v=144", title: "Périphérique, 23 h", joke: "Tous en SUV, clim à fond, seul à bord." },
+  { file: "img/scenes/croisiere.svg?v=144", title: "Paquebot de croisière, 6 000 cabines", joke: "Buffet à volonté. Fioul lourd aussi." },
+  { file: "img/scenes/fusee.svg?v=144", title: "Tourisme spatial, vol de 11 minutes", joke: "Une vie d'émissions pour un selfie en apesanteur." },
+  { file: "img/scenes/golf.svg?v=144", title: "Golf dans le désert", joke: "18 trous, 4 millions de litres d'eau par jour." }
 ];
 
 // Mode THC (js/mode.js) : ses décors à lui, même mécanique.
 const THC = [
-  { file: "img/scenes/thc-serre.svg?v=143", title: "La chambre de culture", jokes: ["Chaque envoi arrose une plante.", "24 degrés, 55 % d'humidité, zéro voisin au courant.", "La facture d'électricité, on n'en parle pas."] },
-  { file: "img/scenes/thc-champ.svg?v=143", title: "La plantation, pleine lune", jokes: ["Du chanvre industriel, monsieur l'agent.", "Récolte prévue en octobre. Si on y pense.", "Douze rangs. On en déclare deux."] },
-  { file: "img/scenes/thc-salon.svg?v=143", title: "Le salon, tard", jokes: ["Il reste du fichier ? Non, c'était le dernier.", "La télé tourne depuis mardi.", "Quelqu'un a vu la télécommande ? Et le briquet ?"] },
-  { file: "img/scenes/thc-sechoir.svg?v=143", title: "Le séchoir", jokes: ["Dix jours la tête en bas. Comme nous lundi.", "3,5 grammes, pesés trois fois.", "Ça sent jusque chez la voisine. Elle a rien dit."] },
-  { file: "img/scenes/thc-balcon.svg?v=143", title: "Le balcon, côté hamac", jokes: ["Les voisins disent que ça sent le basilic.", "Vue sur la ville, pieds dans le vide.", "Le hamac n'a jamais rendu personne productif."] },
-  { file: "img/scenes/thc-studio.svg?v=143", title: "Le home studio", jokes: ["Trois heures sur la même boucle. Elle est parfaite.", "On enregistre demain. Promis.", "La plante a un meilleur sens du rythme que le batteur."] },
-  { file: "img/scenes/thc-cuisine.svg?v=143", title: "La cuisine, 4 h 20", jokes: ["La fringale n'a pas d'horaires.", "Le chat juge. Il a raison.", "Pizza froide, céréales, cornichons : menu complet."] }
+  { file: "img/scenes/thc-serre.svg?v=144", title: "La chambre de culture", jokes: ["Chaque envoi arrose une plante.", "24 degrés, 55 % d'humidité, zéro voisin au courant.", "La facture d'électricité, on n'en parle pas."] },
+  { file: "img/scenes/thc-champ.svg?v=144", title: "La plantation, pleine lune", jokes: ["Du chanvre industriel, monsieur l'agent.", "Récolte prévue en octobre. Si on y pense.", "Douze rangs. On en déclare deux."] },
+  { file: "img/scenes/thc-salon.svg?v=144", title: "Le salon, tard", jokes: ["Il reste du fichier ? Non, c'était le dernier.", "La télé tourne depuis mardi.", "Quelqu'un a vu la télécommande ? Et le briquet ?"] },
+  { file: "img/scenes/thc-sechoir.svg?v=144", title: "Le séchoir", jokes: ["Dix jours la tête en bas. Comme nous lundi.", "3,5 grammes, pesés trois fois.", "Ça sent jusque chez la voisine. Elle a rien dit."] },
+  { file: "img/scenes/thc-balcon.svg?v=144", title: "Le balcon, côté hamac", jokes: ["Les voisins disent que ça sent le basilic.", "Vue sur la ville, pieds dans le vide.", "Le hamac n'a jamais rendu personne productif."] },
+  { file: "img/scenes/thc-studio.svg?v=144", title: "Le home studio", jokes: ["Trois heures sur la même boucle. Elle est parfaite.", "On enregistre demain. Promis.", "La plante a un meilleur sens du rythme que le batteur."] },
+  { file: "img/scenes/thc-cuisine.svg?v=144", title: "La cuisine, 4 h 20", jokes: ["La fringale n'a pas d'horaires.", "Le chat juge. Il a raison.", "Pizza froide, céréales, cornichons : menu complet."] }
 ];
 
 export const WALLPAPERS = isThc ? THC : POLLUTION;
